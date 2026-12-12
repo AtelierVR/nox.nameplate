@@ -3,8 +3,7 @@
     "rootNamespace": "",
     "references": [
         "Nox.Nameplate",
-        "Nox.CCK"
-    ],
+        "Nox.CCK"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

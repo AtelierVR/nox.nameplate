@@ -5,8 +5,7 @@
         "UniTask",
         "Nox.CCK",
         "Nox.Entities",
-        "Nox.Users"
-    ],
+        "Nox.Users"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

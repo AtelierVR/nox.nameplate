@@ -11,8 +11,7 @@
         "Nox.CCK.Network",
         "Nox.Scripting",
         "Nox.CCK.Scripting",
-        "Unity.TextMeshPro"
-    ],
+        "Unity.TextMeshPro"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
