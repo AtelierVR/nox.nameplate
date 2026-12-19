@@ -8,37 +8,40 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
 using Logger = Nox.CCK.Utils.Logger;
-using Keys = Nox.CCK.Nameplate.Constants;
+using Keys   = Nox.CCK.Nameplate.Constants;
 
 namespace Nox.Nameplate.Runtime {
 	public class Plate : MonoBehaviour, INameplate {
 		private const string Tag = "Nameplate";
 
 		// ── Scene references ──────────────────────────────────────────────────
-		public GameObject Head;
-		public GameObject Body;
+		public GameObject   Head;
+		public GameObject   Body;
 		public TextLanguage Display;
 		public TextLanguage Slug;
-		public Image Thumbnail;
-		public Image PresenceDot;
-		public Image Voice;
-		public IconRow Status;
-		public IconRow Badges;
-		public GameObject HeartContainer;
-		public Slider HeartSlider;
+		public Image        Thumbnail;
+		public Image        PresenceDot;
+		public Image        Voice;
+		public IconRow      Status;
+		public IconRow      Badges;
+		public GameObject   HeartContainer;
+		public Slider       HeartSlider;
 		public TextLanguage HeartText;
 
 		// ── State ─────────────────────────────────────────────────────────────
-		private Main _main;
+		private Main      _main;
 		private Transform _anchor;
 
 		private bool  _visible = true;
 		private bool  _destroyed;
 		private float _heightOffset;
-		private bool  _heartVisible;
-		private float _heartValue;
-		private float _heartMax = 100f;
-		private string _display;
+
+		private Quaternion _baselineRotation = Quaternion.identity;
+		private bool       _hasBaseline;
+		private bool       _heartVisible;
+		private float      _heartValue;
+		private float      _heartMax         = 100f;
+		private string     _display;
 
 		/// <summary>Colour of the display name and of the voice image (null = white).</summary>
 		private Color? _color;
@@ -95,12 +98,12 @@ namespace Nox.Nameplate.Runtime {
 		/// </summary>
 		public void Set<T>(string key, T value) {
 			switch (key) {
-				case Keys.VISIBLE: 
+				case Keys.VISIBLE:
 					// Per plate: the local client's plate is driven by the controller (menu), the remote
 					// players' plates by the scripts.
 					Visible = value.ToBool();
 					break;
-				
+
 				case Keys.HEIGHT_OFFSET: {
 					var height = value.ToFloat();
 					if (Mathf.Approximately(_heightOffset, height))
@@ -120,17 +123,17 @@ namespace Nox.Nameplate.Runtime {
 					break;
 				}
 
-				case Keys.DISPLAY: 
-					SetDisplay(value as string); 
-					break;
-					
-				case Keys.STATUS when value is Dictionary<string, string> v0: 
-					// The row compares its own values and skips an identical rebuild.
-					Status.Set(v0); 
+				case Keys.DISPLAY:
+					SetDisplay(value as string);
 					break;
 
-				case Keys.BADGES when value is Dictionary<string, string> v1: 
-					Badges.Set(v1); 
+				case Keys.STATUS when value is Dictionary<string, string> v0:
+					// The row compares its own values and skips an identical rebuild.
+					Status.Set(v0);
+					break;
+
+				case Keys.BADGES when value is Dictionary<string, string> v1:
+					Badges.Set(v1);
 					break;
 
 				case Keys.VOICE: {
@@ -169,7 +172,7 @@ namespace Nox.Nameplate.Runtime {
 					if (_heartVisible && Mathf.Approximately(_heartValue, heart))
 						return;
 
-					_heartValue = heart;
+					_heartValue   = heart;
 					_heartVisible = true;
 					RefreshHeart();
 					break;
@@ -180,14 +183,14 @@ namespace Nox.Nameplate.Runtime {
 					if (_heartVisible && Mathf.Approximately(_heartMax, max))
 						return;
 
-					_heartMax = max;
+					_heartMax     = max;
 					_heartVisible = true;
 					RefreshHeart();
 					break;
 				}
 
-				default: 
-					Logger.LogWarning($"Unknown nameplate key '{key}'.", tag: Tag); 
+				default:
+					Logger.LogWarning($"Unknown nameplate key '{key}'.", tag: Tag);
 					break;
 			}
 		}
@@ -211,7 +214,7 @@ namespace Nox.Nameplate.Runtime {
 		}
 
 		private const string LangDisplay = "nameplate.display";
-		private const string LangSlug	= "nameplate.slug";
+		private const string LangSlug    = "nameplate.slug";
 		private const string LangHeart   = "nameplate.heart";
 
 		private static void SetLanguage(TextLanguage text, string key, params string[] values) {
@@ -223,8 +226,8 @@ namespace Nox.Nameplate.Runtime {
 		/// profile's own <c>Display</c> (<c>Keys.DISPLAY</c>).
 		/// </summary>
 		private void SetDisplay(string display) {
-			display = string.IsNullOrEmpty(display) 
-				? null 
+			display = string.IsNullOrEmpty(display)
+				? null
 				: display;
 			if (_display == display)
 				return;
@@ -236,7 +239,7 @@ namespace Nox.Nameplate.Runtime {
 		}
 
 		private void SetUser(IUser user) {
-			User	   = user;
+			User       = user;
 			Identifier = user?.Identifier ?? Identifier.Invalid;
 
 			RefreshHead();
@@ -258,12 +261,12 @@ namespace Nox.Nameplate.Runtime {
 			if (Thumbnail == null) return;
 			var net = Thumbnail.gameObject.GetOrAddComponent<NetworkImage>();
 			if (string.IsNullOrEmpty(url)) {
-				net.Url = null;
+				net.Url           = null;
 				Thumbnail.enabled = false;
 				return;
 			}
 			Thumbnail.enabled = true;
-			net.Url = url;
+			net.Url           = url;
 		}
 
 		private void RefreshHeart() {
@@ -297,7 +300,7 @@ namespace Nox.Nameplate.Runtime {
 			if (Voice == null) return;
 
 			var color = _color ?? Color.white;
-			color.a = _voice;
+			color.a     = _voice;
 			Voice.color = color;
 		}
 
@@ -348,42 +351,45 @@ namespace Nox.Nameplate.Runtime {
 			if (_anchor == null) return;
 			transform.position = _anchor.position + Vector3.up * _heightOffset;
 
-			var cam = Camera.main;
-			if (cam != null) FaceCamera(cam);
+			if (FaceCamera(Camera.main)) {
+				_baselineRotation = transform.rotation;
+				_hasBaseline      = true;
+			}
 		}
 
 		// ── Camera facing ─────────────────────────────────────────────────────
 
 		private void OnEnable() {
 			RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
-			Camera.onPreCull += OnPreCullCamera; // Support pour le Built-in Pipeline
+			RenderPipelineManager.endCameraRendering   += OnEndCameraRendering;
 		}
 
 		private void OnDisable() {
 			RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
-			Camera.onPreCull -= OnPreCullCamera;
+			RenderPipelineManager.endCameraRendering   -= OnEndCameraRendering;
 		}
 
-		private void OnPreCullCamera(Camera cam) {
-			// Ignorer si URP/HDRP est actif (déjà géré par OnBeginCameraRendering)
-			if (GraphicsSettings.currentRenderPipeline != null) return;
-			ProcessCameraFacing(cam);
-		}
+		private void OnBeginCameraRendering(ScriptableRenderContext context, Camera cam)
+			=> ProcessCameraFacing(cam);
 
-		private void OnBeginCameraRendering(ScriptableRenderContext context, Camera cam) {
-			ProcessCameraFacing(cam);
-		}
+		private void OnEndCameraRendering(ScriptableRenderContext context, Camera cam)
+			=> RestoreBaseline(cam);
 
 		private void ProcessCameraFacing(Camera cam) {
 			if (_destroyed || _anchor == null || cam == null) return;
-
-			// Filtrer les caméras d'aperçu / de réflexion / inutiles
 			if (cam.cameraType == CameraType.Preview) return;
 
 			FaceCamera(cam);
 		}
 
-		private void FaceCamera(Camera cam) {
+		private void RestoreBaseline(Camera cam) {
+			if (_destroyed || _anchor == null || !_hasBaseline) return;
+			if (cam == null || cam.cameraType == CameraType.Preview) return;
+
+			transform.rotation = _baselineRotation;
+		}
+
+		private bool FaceCamera(Camera cam) {
 			if (CameraHelper.TryGetFacing(
 				transform.position,
 				cam,
@@ -391,8 +397,12 @@ namespace Nox.Nameplate.Runtime {
 				CameraFacingMode.Forward,
 				_yawOnly,
 				_reverseFacing
-			))
+			)) {
 				transform.rotation = rotation;
+				return true;
+			}
+
+			return false;
 		}
 
 		// ── Lifetime ──────────────────────────────────────────────────────────
@@ -410,10 +420,10 @@ namespace Nox.Nameplate.Runtime {
 
 		private void OnDestroy() {
 			_destroyed = true;
-			User = null;
+			User       = null;
 			Identifier = Identifier.Invalid;
-			_anchor = null;
-			_main = null;
+			_anchor    = null;
+			_main      = null;
 		}
 	}
 }
